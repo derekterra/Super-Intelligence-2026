@@ -1,0 +1,11 @@
+# Secretos: NUNCA subir
+.env
+
+# Datos locales (en la nube se usa semilla.json)
+pyme.db
+pyme.db-journal
+
+# Python
+.venv/
+__pycache__/
+*.pyc
