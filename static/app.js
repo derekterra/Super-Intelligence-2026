@@ -328,7 +328,10 @@ async function router() {
   try {
     if (partes[0] === 'e' && partes[1]) {
       const eid = Number(partes[1]);
-      if (partes[2] === 'nuevo') await vistaEditor(eid, null);
+      if (partes[2] === 'docs' && partes[3] === 'nuevo') await vistaAsistente(eid);
+      else if (partes[2] === 'docs' && partes[3]) await vistaDocumento(eid, Number(partes[3]));
+      else if (partes[2] === 'docs') await vistaDocumentos(eid);
+      else if (partes[2] === 'nuevo') await vistaEditor(eid, null);
       else if (partes[2] === 'p' && partes[3]) await vistaEditor(eid, Number(partes[3]));
       else await vistaEmpresa(eid);
     } else {
@@ -401,6 +404,7 @@ async function vistaInicio() {
           </div>
           <div class="flex gap-2 flex-wrap justify-center">
             <span class="text-xs bg-marca-50 text-marca-700 px-3 py-1 rounded-full font-semibold">${plural(e.total_procesos, 'procedimiento', 'procedimientos')}</span>
+            <span class="text-xs bg-cempa-50 text-cempa-800 px-3 py-1 rounded-full font-semibold">${plural(e.total_documentos || 0, 'documento', 'documentos')}</span>
             <span class="text-xs bg-slate-100 text-slate-600 px-3 py-1 rounded-full font-semibold">${plural(puestosDe(e).length, 'puesto', 'puestos')}</span>
           </div>
         </div>
@@ -497,7 +501,7 @@ function abrirModalEmpresa(empresa = null) {
     </form>
   </div>`;
   pintarFilasPuestos();
-  setTimeout(() => document.getElementById('f-nombre')?.focus(), 60);
+  setTimeout(() => { if (!modal.contains(document.activeElement)) document.getElementById('f-nombre')?.focus(); }, 60);
 
   document.getElementById('logo-input').addEventListener('change', async (ev) => {
     const archivo = ev.target.files[0];
@@ -611,24 +615,7 @@ async function vistaEmpresa(eid) {
        </div>`;
 
   app.innerHTML = encabezado(`<a href="#/" class="text-sm font-semibold text-slate-500 hover:text-marca-700">← Tus empresas</a>`) + `
-  <section class="heroe">
-    <div class="max-w-6xl mx-auto px-6 pt-10 pb-24 relative flex items-center justify-between gap-4 flex-wrap">
-      <div class="flex items-center gap-5">
-        <div class="rounded-2xl bg-white p-1.5 shadow-lg">${logoHTML(empresa, 'w-16 h-16', 'text-2xl')}</div>
-        <div>
-          <h1 class="font-display text-3xl md:text-4xl font-bold text-white">${esc(empresa.nombre)}</h1>
-          <p class="text-marca-100 mt-1">${esc([empresa.giro, empresa.ubicacion].filter(Boolean).join(', ') || 'Completa los datos de tu empresa')}</p>
-        </div>
-        <button onclick="abrirModalEmpresa(estado.empresa)" class="text-sm text-white/80 hover:text-white font-semibold border border-white/25 hover:border-white/60 rounded-xl px-3 py-1.5">Editar</button>
-      </div>
-      <button onclick="ir('#/e/${eid}/nuevo')" class="px-5 py-3 rounded-xl bg-cempa-500 hover:bg-cempa-400 text-marca-900 font-bold shadow-lg shadow-black/20 hover:-translate-y-0.5">+ Nuevo procedimiento</button>
-    </div>
-    ${puestos.length ? `
-    <div class="max-w-6xl mx-auto px-6 -mt-16 pb-24 relative flex items-center gap-2 flex-wrap">
-      <span class="text-sm text-marca-200 mr-1">Equipo</span>
-      ${puestos.map((p) => `<span title="${esc(p.descripcion)}" class="text-sm text-white bg-white/10 border border-white/15 rounded-full px-3 py-1">${esc(p.puesto)}</span>`).join('')}
-    </div>` : ''}
-  </section>
+  ${heroEmpresa(empresa, 'proc', `<button onclick="ir('#/e/${eid}/nuevo')" class="px-5 py-3 rounded-xl bg-cempa-500 hover:bg-cempa-400 text-marca-900 font-bold shadow-lg shadow-black/20 hover:-translate-y-0.5">+ Nuevo procedimiento</button>`)}
   <main class="max-w-6xl mx-auto px-6 -mt-14 pb-16 relative">
     <div class="space-y-3">${lista}</div>
   </main>`;
@@ -1203,8 +1190,10 @@ function iniciarManual() {
 }
 
 // Cargador por etapas mientras Super Intelligence trabaja
-function mostrarCargando() {
-  const etapas = ['Leyendo tu descripción', 'Identificando insumos y utensilios', 'Ordenando pasos y condiciones', 'Definiendo puntos de control', 'Estimando información nutrimental'];
+function mostrarCargando(
+  etapas = ['Leyendo tu descripción', 'Identificando insumos y utensilios', 'Ordenando pasos y condiciones', 'Definiendo puntos de control', 'Estimando información nutrimental'],
+  titulo = 'Estandarizando tu proceso', subtitulo = 'Super Intelligence está estructurando tu descripción',
+) {
   const cont = document.getElementById('cargando');
   cont.innerHTML = `
   <div class="fixed inset-0 fondo z-[65] flex items-center justify-center p-4 fondo-in">
@@ -1212,8 +1201,8 @@ function mostrarCargando() {
       <div class="heroe px-7 py-6 flex items-center gap-4">
         <div class="rombos"><span></span><span></span><span></span></div>
         <div>
-          <div class="font-display font-bold text-xl text-white">Estandarizando tu proceso</div>
-          <div class="text-sm text-marca-100">Super Intelligence está estructurando tu descripción</div>
+          <div class="font-display font-bold text-xl text-white">${titulo}</div>
+          <div class="text-sm text-marca-100">${subtitulo}</div>
         </div>
       </div>
       <div class="px-7 py-6">
@@ -1246,10 +1235,10 @@ function revelarSecciones() {
 }
 
 // Sello de tinta que confirma el guardado
-function svgSello(codigo, version) {
+function svgSello(codigo, version, leyenda = 'ESTANDARIZADO') {
   const fecha = new Date().toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '').toUpperCase();
   return `
-  <svg class="sello" viewBox="0 0 240 240" role="img" aria-label="Procedimiento ${codigo} estandarizado">
+  <svg class="sello" viewBox="0 0 240 240" role="img" aria-label="${codigo}: ${leyenda.toLowerCase()}">
     <defs>
       <path id="arco-sup" d="M 40 120 A 80 80 0 0 1 200 120"/>
       <path id="arco-inf" d="M 30 120 A 90 90 0 0 0 210 120"/>
@@ -1261,7 +1250,7 @@ function svgSello(codigo, version) {
       <circle cx="120" cy="120" r="113" fill="none" stroke="currentColor" stroke-width="6"/>
       <circle cx="120" cy="120" r="101" fill="none" stroke="currentColor" stroke-width="1.6"/>
       <circle cx="120" cy="120" r="60" fill="none" stroke="currentColor" stroke-width="1.6"/>
-      <text font-size="19" font-weight="800" letter-spacing="3"><textPath href="#arco-sup" startOffset="50%" text-anchor="middle">ESTANDARIZADO</textPath></text>
+      <text font-size="19" font-weight="800" letter-spacing="3"><textPath href="#arco-sup" startOffset="50%" text-anchor="middle">${leyenda}</textPath></text>
       <text font-size="12" font-weight="700" letter-spacing="2.5"><textPath href="#arco-inf" startOffset="50%" text-anchor="middle">${esc(fecha)}</textPath></text>
       <text x="120" y="118" text-anchor="middle" font-size="24" font-weight="800">${codigo}</text>
       <text x="120" y="142" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1.5">VERSIÓN ${version}</text>
@@ -1270,10 +1259,10 @@ function svgSello(codigo, version) {
   </svg>`;
 }
 
-function estampar(codigo, version) {
+function estampar(codigo, version, leyenda = 'ESTANDARIZADO') {
   return new Promise((resolve) => {
     const cont = document.getElementById('sello');
-    cont.innerHTML = `<div class="sello-fondo fondo-in"><div class="sello-caja"><div class="onda"></div>${svgSello(codigo, version)}</div></div>`;
+    cont.innerHTML = `<div class="sello-fondo fondo-in"><div class="sello-caja"><div class="onda"></div>${svgSello(codigo, version, leyenda)}</div></div>`;
     setTimeout(() => cont.firstElementChild?.classList.replace('fondo-in', 'fondo-out'), 1350);
     setTimeout(() => { cont.innerHTML = ''; resolve(); }, 1560);
   });
@@ -1554,4 +1543,417 @@ function imprimir(empresa, proceso) {
 }
 
 // ================================================================== arranque
+// ================================================================== módulo 2: reglamento y estándares
+const TIPOS_DOC = {
+  reglamento: { nombre: 'Reglamento interior de trabajo', desc: 'Horarios, pagos, permisos, seguridad y medidas disciplinarias, con el contenido que pide el artículo 423 de la LFT.', icono: '⚖️' },
+  conducta: { nombre: 'Código de conducta', desc: 'Valores, trato a clientes y compañeros, y conductas que no se toleran.', icono: '🤝' },
+  uniforme: { nombre: 'Política de uniforme e imagen', desc: 'Qué usar, cómo cuidarlo y reglas de higiene personal.', icono: '👕' },
+  horarios: { nombre: 'Política de horarios y asistencia', desc: 'Turnos, tolerancia, descansos, retardos y faltas.', icono: '🕐' },
+  induccion: { nombre: 'Manual de inducción', desc: 'Lo que toda persona nueva debe saber en su primera semana.', icono: '🧭' },
+};
+
+const PREGUNTAS = [
+  { id: 'horario', tipos: ['reglamento', 'horarios', 'induccion'], tipo: 'texto', pregunta: '¿Cuál es el horario de trabajo?', ayuda: 'Días y horas de entrada y salida. Si hay turnos, descríbelos.', ejemplo: 'Lunes a sábado de 8:00 a 16:00' },
+  { id: 'comida', tipos: ['reglamento', 'horarios'], tipo: 'opciones', pregunta: '¿Cuánto tiempo tienen para comer o descansar?', ayuda: 'Durante la jornada.', opciones: ['30 minutos', '45 minutos', '1 hora'] },
+  { id: 'descanso', tipos: ['reglamento', 'horarios'], tipo: 'opciones', pregunta: '¿Qué día descansan?', ayuda: 'La ley pide al menos un día de descanso por cada seis de trabajo.', opciones: ['Domingo', 'Lunes', 'Rotativo entre semana'] },
+  { id: 'tolerancia', tipos: ['reglamento', 'horarios'], tipo: 'opciones', pregunta: '¿Cuántos minutos de tolerancia hay para llegar?', ayuda: 'Después de ese tiempo cuenta como retardo.', opciones: ['Sin tolerancia', '5 minutos', '10 minutos', '15 minutos'] },
+  { id: 'pago', tipos: ['reglamento'], tipo: 'opciones', pregunta: '¿Cada cuándo y cómo pagas?', ayuda: 'Día y forma de pago del salario.', opciones: ['Semanal en efectivo', 'Semanal por transferencia', 'Quincenal por transferencia'] },
+  { id: 'uniforme', tipos: ['reglamento', 'uniforme', 'induccion'], tipo: 'texto', pregunta: '¿Qué uniforme o equipo deben usar?', ayuda: 'Ropa, calzado, cofia, guantes, mandil…', ejemplo: 'Playera de la empresa, mandil impermeable, botas antiderrapantes y cofia' },
+  { id: 'higiene', tipos: ['reglamento', 'uniforme', 'induccion', 'conducta'], tipo: 'texto', pregunta: '¿Qué reglas de higiene o seguridad son clave en tu negocio?', ayuda: 'Lo que nunca debe fallar.', ejemplo: 'Lavarse las manos al entrar y cada hora, mantener el producto en hielo, no usar joyería' },
+  { id: 'prohibido', tipos: ['reglamento', 'conducta'], tipo: 'multi', pregunta: '¿Qué conductas no se toleran?', ayuda: 'Elige todas las que apliquen.', opciones: ['Usar el celular en el área de trabajo', 'Llegar tarde de forma repetida', 'Faltar sin avisar', 'Presentarse bajo efectos de alcohol o drogas', 'Malos tratos a clientes o compañeros', 'Comer en el área de preparación', 'Tomar producto sin autorización'] },
+  { id: 'valores', tipos: ['conducta', 'induccion'], tipo: 'multi', pregunta: '¿Qué valores quieres que distingan a tu equipo?', ayuda: 'Elige los más importantes.', opciones: ['Puntualidad', 'Limpieza', 'Respeto', 'Honestidad', 'Trabajo en equipo', 'Atención al cliente', 'Frescura y calidad'] },
+  { id: 'primer_dia', tipos: ['induccion'], tipo: 'texto', pregunta: '¿Qué debe aprender alguien nuevo en su primera semana?', ayuda: 'Procesos, productos, sistemas, personas clave.', ejemplo: 'Conocer el producto, limpieza del área, cobrar en caja y atender pedidos de restaurantes' },
+  { id: 'extra', tipos: ['reglamento', 'conducta', 'uniforme', 'horarios', 'induccion'], tipo: 'texto', pregunta: '¿Algo más que deba incluir?', ayuda: 'Opcional. Cualquier regla propia de tu negocio.', ejemplo: 'Los pedidos a restaurantes se entregan antes de las 11:00' },
+];
+
+const preguntasDe = (tipo) => PREGUNTAS.filter((p) => p.tipos.includes(tipo));
+const codigoDoc = (id) => (id ? `DOC-${String(id).padStart(3, '0')}` : 'DOC-NUEVO');
+
+function heroEmpresa(empresa, activa, accion) {
+  const puestos = puestosDe(empresa);
+  const pestana = (id, texto, hash) => `<a href="${hash}" onclick="ir('${hash}'); return false;" class="px-4 py-2 rounded-xl text-sm font-semibold ${activa === id ? 'bg-white text-marca-900 shadow' : 'text-white/80 hover:text-white hover:bg-white/10'}">${texto}</a>`;
+  return `
+  <section class="heroe">
+    <div class="max-w-6xl mx-auto px-6 pt-10 pb-24 relative">
+      <div class="flex items-center justify-between gap-4 flex-wrap">
+        <div class="flex items-center gap-5">
+          <div class="rounded-2xl bg-white p-1.5 shadow-lg">${logoHTML(empresa, 'w-16 h-16', 'text-2xl')}</div>
+          <div>
+            <h1 class="font-display text-3xl md:text-4xl font-bold text-white">${esc(empresa.nombre)}</h1>
+            <p class="text-marca-100 mt-1">${esc([empresa.giro, empresa.ubicacion].filter(Boolean).join(', ') || 'Completa los datos de tu empresa')}</p>
+          </div>
+          <button onclick="abrirModalEmpresa(estado.empresa)" class="text-sm text-white/80 hover:text-white font-semibold border border-white/25 hover:border-white/60 rounded-xl px-3 py-1.5">Editar</button>
+        </div>
+        ${accion}
+      </div>
+      ${puestos.length ? `
+      <div class="mt-5 flex items-center gap-2 flex-wrap">
+        <span class="text-sm text-marca-200 mr-1">Equipo</span>
+        ${puestos.map((p) => `<span title="${esc(p.descripcion)}" class="text-sm text-white bg-white/10 border border-white/15 rounded-full px-3 py-1">${esc(p.puesto)}</span>`).join('')}
+      </div>` : ''}
+      <nav class="flex gap-1 mt-6 bg-white/10 border border-white/15 rounded-2xl p-1 w-fit" aria-label="Módulos">
+        ${pestana('proc', 'Procedimientos', `#/e/${empresa.id}`)}
+        ${pestana('docs', 'Reglamento y estándares', `#/e/${empresa.id}/docs`)}
+      </nav>
+    </div>
+  </section>`;
+}
+
+async function vistaDocumentos(eid) {
+  estado.cambios = false;
+  const [empresa, docs] = await Promise.all([api(`/api/empresas/${eid}`), api(`/api/empresas/${eid}/documentos`)]);
+  estado.empresa = empresa;
+  const lista = docs.length
+    ? docs.map((d, k) => {
+        const t = TIPOS_DOC[d.tipo] || {};
+        const articulos = (d.contenido.capitulos || []).reduce((s, c) => s + (c.articulos || []).length, 0);
+        return `
+        <div class="escalon" style="--i:${k}">
+          <div class="group tarjeta tarjeta-viva rounded-2xl p-4 flex items-center gap-4">
+            <div class="cursor-pointer flex-1 flex items-center gap-4 min-w-0" onclick="ir('#/e/${eid}/docs/${d.id}')" tabindex="0" onkeydown="if(event.key==='Enter') ir('#/e/${eid}/docs/${d.id}')">
+              <div class="w-16 h-16 rounded-xl bg-marca-50 flex items-center justify-center text-3xl shrink-0 transition-transform duration-300 group-hover:scale-105">${t.icono || '📄'}</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-semibold text-marca-400">${codigoDoc(d.id)} v${d.version}</span>
+                  <span class="text-xs bg-cempa-100 text-cempa-800 px-2 py-0.5 rounded-full font-semibold">Borrador para revisión legal</span>
+                </div>
+                <div class="font-display font-bold text-lg mt-1 text-marca-900 truncate">${esc(d.titulo)}</div>
+                <div class="text-sm text-slate-500">${esc(t.nombre || d.tipo)}, ${articulos} artículos. Actualizado ${esc(d.actualizado)}</div>
+              </div>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button onclick="descargarPDFDocumento(${d.id})" class="px-3.5 py-2 rounded-xl border border-marca-200 text-marca-700 hover:bg-marca-50 hover:border-marca-400 text-sm font-semibold">PDF</button>
+              <button onclick="eliminarDocumento(${d.id}, ${eid})" class="px-3 py-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 text-sm">Eliminar</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('')
+    : `<div class="escalon text-center py-16 tarjeta rounded-2xl">
+         <div class="text-4xl mb-3">⚖️</div>
+         <p class="font-display font-bold text-lg text-marca-900">Aún no hay documentos</p>
+         <p class="text-slate-500 text-sm mt-1 mb-5 max-w-md mx-auto">Responde unas preguntas y obtén el borrador de tu reglamento interior, código de conducta o manual de inducción.</p>
+         <button onclick="ir('#/e/${eid}/docs/nuevo')" class="px-5 py-2.5 rounded-xl btn-primario font-semibold">Crear documento</button>
+       </div>`;
+
+  app.innerHTML = encabezado(`<a href="#/" class="text-sm font-semibold text-slate-500 hover:text-marca-700">← Tus empresas</a>`)
+    + heroEmpresa(empresa, 'docs', `<button onclick="ir('#/e/${eid}/docs/nuevo')" class="px-5 py-3 rounded-xl bg-cempa-500 hover:bg-cempa-400 text-marca-900 font-bold shadow-lg shadow-black/20 hover:-translate-y-0.5">+ Nuevo documento</button>`)
+    + `<main class="max-w-6xl mx-auto px-6 -mt-14 pb-16 relative"><div class="space-y-3">${lista}</div></main>`;
+}
+
+async function eliminarDocumento(did, eid) {
+  const ok = await confirmar({ titulo: '¿Eliminar este documento?', mensaje: 'Esta acción no se puede deshacer.', textoOk: 'Eliminar', peligro: true });
+  if (!ok) return;
+  await api(`/api/documentos/${did}`, { method: 'DELETE' });
+  toast('Documento eliminado');
+  vistaDocumentos(eid);
+}
+
+// ---------- asistente de preguntas
+async function vistaAsistente(eid) {
+  estado.empresa = await api(`/api/empresas/${eid}`);
+  estado.asistente = { tipo: null, paso: 0, respuestas: {}, direccion: 'adelante' };
+  estado.documento = null;
+  estado.cambios = false;
+  pintarAsistente();
+}
+
+function pintarAsistente() {
+  const a = estado.asistente;
+  const empresa = estado.empresa;
+  const preguntas = a.tipo ? preguntasDe(a.tipo) : [];
+  const total = preguntas.length + 1;
+  const avance = Math.round((a.paso / total) * 100);
+  let cuerpo;
+
+  if (a.paso === 0) {
+    cuerpo = `
+      <h2 class="font-display text-3xl font-bold text-marca-900">¿Qué documento necesitas?</h2>
+      <p class="text-slate-500 mt-2 mb-6">Te haremos solo las preguntas que aplican a ese documento.</p>
+      <div class="grid md:grid-cols-2 gap-3">
+        ${Object.entries(TIPOS_DOC).map(([id, t]) => `
+        <button onclick="elegirTipoDoc('${id}')" class="text-left p-5 rounded-2xl border-2 transition ${a.tipo === id ? 'border-marca-500 bg-marca-50' : 'border-marca-100 bg-white hover:border-marca-300 hover:-translate-y-0.5'}">
+          <div class="text-2xl mb-2">${t.icono}</div>
+          <div class="font-display font-bold text-lg text-marca-900">${t.nombre}</div>
+          <div class="text-sm text-slate-500 mt-1">${t.desc}</div>
+        </button>`).join('')}
+      </div>`;
+  } else {
+    const q = preguntas[a.paso - 1];
+    const valor = a.respuestas[q.id] ?? (q.tipo === 'multi' ? [] : '');
+    let entrada;
+    if (q.tipo === 'texto') {
+      entrada = `<textarea id="respuesta" rows="3" class="inp !text-lg !py-3" placeholder="Ej. ${esc(q.ejemplo || '')}"
+        oninput="estado.asistente.respuestas['${q.id}'] = this.value"
+        onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); siguientePregunta(); }">${esc(valor)}</textarea>
+        <p class="text-xs text-slate-400 mt-2">Enter para continuar, Shift + Enter para un salto de línea.</p>`;
+    } else if (q.tipo === 'opciones') {
+      const otro = valor && !q.opciones.includes(valor);
+      entrada = `<div class="flex flex-wrap gap-2">
+        ${q.opciones.map((o) => `<button onclick="responderOpcion('${q.id}', ${JSON.stringify(o).replace(/"/g, '&quot;')})" class="px-4 py-2.5 rounded-xl border-2 font-semibold ${valor === o ? 'border-marca-500 bg-marca-600 text-white' : 'border-marca-100 bg-white text-marca-800 hover:border-marca-300'}">${esc(o)}</button>`).join('')}
+        </div>
+        <input id="respuesta" class="inp mt-3" placeholder="Otra respuesta…" value="${otro ? esc(valor) : ''}"
+          oninput="estado.asistente.respuestas['${q.id}'] = this.value" onkeydown="if(event.key==='Enter'){ siguientePregunta(); }">`;
+    } else {
+      entrada = `<div class="flex flex-wrap gap-2">
+        ${q.opciones.map((o) => {
+          const activo = valor.includes(o);
+          return `<button onclick="alternarOpcion('${q.id}', ${JSON.stringify(o).replace(/"/g, '&quot;')})" class="px-4 py-2.5 rounded-xl border-2 font-semibold flex items-center gap-2 ${activo ? 'border-marca-500 bg-marca-600 text-white' : 'border-marca-100 bg-white text-marca-800 hover:border-marca-300'}">
+            <span class="w-4 h-4 rounded border-2 ${activo ? 'bg-white border-white text-marca-700' : 'border-marca-200'} text-[10px] leading-3 flex items-center justify-center">${activo ? '✓' : ''}</span>${esc(o)}</button>`;
+        }).join('')}
+      </div>`;
+    }
+    const ultimo = a.paso === preguntas.length;
+    cuerpo = `
+      <div class="text-sm font-semibold text-marca-400">${TIPOS_DOC[a.tipo].nombre} · pregunta ${a.paso} de ${preguntas.length}</div>
+      <h2 class="font-display text-3xl font-bold text-marca-900 mt-2">${q.pregunta}</h2>
+      <p class="text-slate-500 mt-2 mb-6">${q.ayuda}</p>
+      ${entrada}
+      <div class="flex items-center justify-between mt-8">
+        <button onclick="anteriorPregunta()" class="px-4 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold">← Atrás</button>
+        <div class="flex gap-2">
+          ${!ultimo ? `<button onclick="siguientePregunta(true)" class="px-4 py-2.5 rounded-xl text-slate-500 hover:bg-slate-100 font-semibold">Saltar</button>` : ''}
+          ${ultimo
+            ? `<button onclick="generarDocumento()" class="px-5 py-3 rounded-xl btn-si font-bold flex items-center gap-2"><span class="chispa">✦</span> Generar borrador con Super Intelligence</button>`
+            : `<button onclick="siguientePregunta()" class="px-6 py-2.5 rounded-xl btn-primario font-semibold">Siguiente</button>`}
+        </div>
+      </div>`;
+  }
+
+  app.innerHTML = encabezado(`<button onclick="ir('#/e/${empresa.id}/docs')" class="text-sm font-semibold text-slate-500 hover:text-marca-700">← ${esc(empresa.nombre)}</button>`) + `
+  <main class="max-w-3xl mx-auto px-6 py-10">
+    <div class="flex items-center gap-3 mb-6">
+      <div class="flex-1 h-2 rounded-full bg-marca-100 overflow-hidden"><div class="h-full rounded-full transition-all duration-500" style="width:${avance}%;background:linear-gradient(90deg,#2E3F86,#F2A516)"></div></div>
+      <span class="text-xs font-semibold text-marca-400 w-10 text-right">${avance}%</span>
+    </div>
+    <section class="tarjeta rounded-3xl p-8 ${a.direccion === 'atras' ? 'pregunta-atras' : 'pregunta-in'}">${cuerpo}</section>
+    <p class="text-xs text-slate-400 mt-5 text-center">El resultado será un borrador para revisión con abogado o contador, no un documento legal final.</p>
+  </main>`;
+  setTimeout(() => document.getElementById('respuesta')?.focus(), 80);
+}
+
+function elegirTipoDoc(tipo) {
+  Object.assign(estado.asistente, { tipo, paso: 1, direccion: 'adelante' });
+  pintarAsistente();
+}
+
+function siguientePregunta(saltar = false) {
+  const a = estado.asistente;
+  const q = preguntasDe(a.tipo)[a.paso - 1];
+  if (saltar && q) delete a.respuestas[q.id];
+  if (a.paso < preguntasDe(a.tipo).length) { a.paso += 1; a.direccion = 'adelante'; pintarAsistente(); }
+  else generarDocumento();
+}
+
+function anteriorPregunta() {
+  const a = estado.asistente;
+  a.paso = Math.max(0, a.paso - 1);
+  a.direccion = 'atras';
+  pintarAsistente();
+}
+
+function responderOpcion(id, valor) {
+  estado.asistente.respuestas[id] = valor;
+  pintarAsistente();
+  setTimeout(siguientePregunta, 260); // avanza solo tras elegir
+}
+
+function alternarOpcion(id, valor) {
+  const lista = estado.asistente.respuestas[id] || [];
+  estado.asistente.respuestas[id] = lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor];
+  const y = window.scrollY;
+  estado.asistente.direccion = 'quieto';
+  pintarAsistente();
+  window.scrollTo(0, y);
+}
+
+async function generarDocumento() {
+  const a = estado.asistente;
+  const preguntas = Object.fromEntries(preguntasDe(a.tipo).map((q) => [q.id, q.pregunta]));
+  const terminar = mostrarCargando(
+    ['Revisando tus respuestas', 'Adaptando al giro de tu negocio', 'Redactando capítulos y artículos', 'Revisando límites de la Ley Federal del Trabajo', 'Marcando puntos para tu abogado o contador'],
+    'Redactando tu borrador', 'Super Intelligence está preparando el documento',
+  );
+  const inicio = Date.now();
+  try {
+    const r = await api(`/api/empresas/${estado.empresa.id}/documentos/generar`, { method: 'POST', body: { tipo: a.tipo, respuestas: a.respuestas, preguntas } });
+    await esperar(Math.max(0, 2600 - (Date.now() - inicio)));
+    await terminar(true);
+    estado.documento = { id: null, tipo: a.tipo, respuestas: a.respuestas, contenido: r.contenido, version: 0 };
+    estado.cambios = true;
+    pintarDocumento();
+    window.scrollTo(0, 0);
+    revelarSecciones();
+    if (r.demo) toast('Modo demo: falta OPENAI_API_KEY en .env, se arma un borrador con tus respuestas', 'aviso');
+    else toast('Borrador listo. Revísalo y ajústalo');
+  } catch (err) {
+    await terminar(false);
+    toast(err.message, 'error');
+  }
+}
+
+// ---------- editor del borrador
+async function vistaDocumento(eid, did) {
+  estado.empresa = await api(`/api/empresas/${eid}`);
+  const d = await api(`/api/documentos/${did}`);
+  estado.documento = { id: d.id, tipo: d.tipo, respuestas: d.respuestas, contenido: d.contenido, version: d.version };
+  estado.cambios = false;
+  pintarDocumento();
+}
+
+function pintarDocumento() {
+  const { empresa, documento: doc } = estado;
+  const c = doc.contenido;
+  c.capitulos = c.capitulos || [];
+  c.puntos_revisar = c.puntos_revisar || [];
+  const romano = (n) => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'][n] || String(n + 1);
+  let numArticulo = 0;
+  const filas = (t) => Math.max(2, Math.ceil(String(t || '').length / 85));
+
+  const capitulos = c.capitulos.map((cap, i) => `
+    <section class="tarjeta rounded-2xl p-6">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="text-sm font-bold text-cempa-700 shrink-0">Capítulo ${romano(i)}</span>
+        <input data-doc="capitulos.${i}.titulo" class="inp !text-lg font-display font-bold !text-marca-900" value="${esc(cap.titulo)}">
+        ${btnIcono('✕', `quitarCapitulo(${i})`, 'Eliminar capítulo', true)}
+      </div>
+      <div class="space-y-3">
+        ${(cap.articulos || []).map((art, j) => {
+          numArticulo += 1;
+          return `
+          <div class="flex gap-3 group">
+            <div class="text-sm font-bold text-marca-500 w-24 shrink-0 pt-2.5">Artículo ${numArticulo}</div>
+            <div class="flex-1 space-y-1.5 min-w-0">
+              <input data-doc="capitulos.${i}.articulos.${j}.titulo" class="inp font-semibold" value="${esc(art.titulo)}" placeholder="Título del artículo">
+              <textarea data-doc="capitulos.${i}.articulos.${j}.texto" rows="${filas(art.texto)}" class="inp ${/\[definir/i.test(art.texto) ? 'inp-vacio' : ''}">${esc(art.texto)}</textarea>
+            </div>
+            ${btnIcono('✕', `quitarArticulo(${i}, ${j})`, 'Eliminar artículo', true)}
+          </div>`;
+        }).join('')}
+      </div>
+      <button onclick="agregarArticulo(${i})" class="mt-3 text-sm font-semibold text-marca-600 hover:underline">+ Agregar artículo</button>
+    </section>`).join('');
+
+  const pendientes = c.capitulos.reduce((s, cap) => s + (cap.articulos || []).filter((a) => /\[definir/i.test(a.texto)).length, 0);
+
+  app.innerHTML = encabezado(`<button onclick="ir('#/e/${empresa.id}/docs')" class="text-sm font-semibold text-slate-500 hover:text-marca-700">← ${esc(empresa.nombre)}</button>`) + `
+  <main class="max-w-4xl mx-auto px-6 py-8 pb-32 space-y-5">
+    <div class="flex items-center gap-3">
+      ${logoHTML(empresa, 'w-12 h-12', 'text-xl')}
+      <div>
+        <div class="text-xs font-semibold text-marca-400">${codigoDoc(doc.id)}${doc.version ? ' v' + doc.version : ''} · ${esc(TIPOS_DOC[doc.tipo]?.nombre || '')}</div>
+        <h1 id="titulo-doc" class="font-display text-3xl font-bold text-marca-900">${esc(c.titulo)}</h1>
+      </div>
+    </div>
+
+    <section class="rounded-2xl border-2 border-cempa-300 bg-cempa-50 p-5 flex gap-4">
+      <div class="w-10 h-10 rounded-xl bg-cempa-400 text-cempa-950 font-bold flex items-center justify-center shrink-0">!</div>
+      <div>
+        <div class="font-display font-bold text-lg text-cempa-900">Borrador para revisión con abogado o contador</div>
+        <p class="text-sm text-cempa-900/80">Este documento no es un documento legal final. ${doc.tipo === 'reglamento' ? 'El reglamento interior debe formularse por una comisión mixta de representantes de los trabajadores y del patrón, y depositarse ante el Centro Federal de Conciliación y Registro Laboral para tener efectos.' : 'Valídalo antes de entregarlo a tu equipo.'}</p>
+        ${pendientes ? `<p class="text-sm font-semibold text-cempa-800 mt-2">${pendientes} artículo${pendientes === 1 ? '' : 's'} con datos por definir (en amarillo).</p>` : ''}
+      </div>
+    </section>
+
+    <section class="tarjeta rounded-2xl p-6">
+      <label class="text-xs font-semibold text-slate-500">Título del documento</label>
+      <input data-doc="titulo" class="inp !text-lg font-display font-bold mb-3" value="${esc(c.titulo)}">
+      <label class="text-xs font-semibold text-slate-500">Introducción</label>
+      <textarea data-doc="introduccion" rows="${filas(c.introduccion)}" class="inp">${esc(c.introduccion)}</textarea>
+    </section>
+
+    ${capitulos}
+    <button onclick="agregarCapitulo()" class="w-full py-3 rounded-2xl border-2 border-dashed border-marca-200 text-marca-600 font-semibold hover:border-marca-400 hover:bg-white">+ Agregar capítulo</button>
+
+    <section class="tarjeta rounded-2xl p-6">
+      <h2 class="font-display font-bold text-xl text-marca-900">Puntos a revisar con tu abogado o contador</h2>
+      <p class="text-sm text-slate-500 mb-4">Se incluyen al final del PDF.</p>
+      <div class="space-y-2">
+        ${c.puntos_revisar.map((p, i) => `
+        <div class="flex gap-2 items-center"><span class="text-cempa-600 font-bold">◆</span>
+          <input data-doc="puntos_revisar.${i}" class="inp" value="${esc(p)}">${btnIcono('✕', `quitarPunto(${i})`, 'Eliminar', true)}</div>`).join('')}
+      </div>
+      <button onclick="agregarPunto()" class="mt-3 text-sm font-semibold text-marca-600 hover:underline">+ Agregar punto</button>
+    </section>
+  </main>
+  <div class="fixed bottom-0 inset-x-0 barra-sup border-t border-marca-100 z-30">
+    <div class="max-w-4xl mx-auto px-6 py-3 flex items-center justify-between gap-3">
+      <span class="text-sm text-slate-500 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-cempa-500"></span>${doc.id ? `Editando ${codigoDoc(doc.id)}, versión ${doc.version}` : 'Borrador sin guardar'}</span>
+      <div class="flex gap-3">
+        <button onclick="imprimirDocumento(estado.empresa, estado.documento)" class="px-5 py-2.5 rounded-xl border border-marca-200 text-marca-700 hover:bg-marca-50 hover:border-marca-400 font-semibold">Descargar PDF</button>
+        <button onclick="guardarDocumento()" class="px-6 py-2.5 rounded-xl btn-primario font-semibold">Guardar borrador</button>
+      </div>
+    </div>
+  </div>`;
+
+  app.querySelectorAll('[data-doc]').forEach((el) => el.addEventListener('input', () => {
+    asignarRuta(estado.documento.contenido, el.dataset.doc, el.value);
+    estado.cambios = true;
+    if (el.tagName === 'TEXTAREA') el.classList.toggle('inp-vacio', /\[definir/i.test(el.value));
+    if (el.dataset.doc === 'titulo') document.getElementById('titulo-doc').textContent = el.value;
+  }));
+}
+
+function repintarDocumento() { const y = window.scrollY; estado.cambios = true; pintarDocumento(); window.scrollTo(0, y); }
+function agregarArticulo(i) { estado.documento.contenido.capitulos[i].articulos.push({ titulo: '', texto: '' }); repintarDocumento(); }
+function quitarArticulo(i, j) { estado.documento.contenido.capitulos[i].articulos.splice(j, 1); repintarDocumento(); }
+function agregarCapitulo() { estado.documento.contenido.capitulos.push({ titulo: 'Nuevo capítulo', articulos: [{ titulo: '', texto: '' }] }); repintarDocumento(); }
+async function quitarCapitulo(i) {
+  const ok = await confirmar({ titulo: '¿Eliminar este capítulo?', mensaje: 'Se eliminarán también sus artículos.', textoOk: 'Eliminar', peligro: true });
+  if (ok) { estado.documento.contenido.capitulos.splice(i, 1); repintarDocumento(); }
+}
+function agregarPunto() { estado.documento.contenido.puntos_revisar.push(''); repintarDocumento(); }
+function quitarPunto(i) { estado.documento.contenido.puntos_revisar.splice(i, 1); repintarDocumento(); }
+
+async function guardarDocumento() {
+  const doc = estado.documento;
+  const cuerpo = { tipo: doc.tipo, titulo: (doc.contenido.titulo || '').trim() || TIPOS_DOC[doc.tipo].nombre, respuestas: doc.respuestas || {}, contenido: doc.contenido };
+  try {
+    let id = doc.id;
+    if (doc.id) await api(`/api/documentos/${doc.id}`, { method: 'PUT', body: cuerpo });
+    else id = (await api(`/api/empresas/${estado.empresa.id}/documentos`, { method: 'POST', body: cuerpo })).id;
+    estado.cambios = false;
+    await estampar(codigoDoc(id), doc.id ? doc.version + 1 : 1, 'BORRADOR');
+    location.hash = `#/e/${estado.empresa.id}/docs`;
+    toast(`${cuerpo.titulo} guardado como borrador`);
+  } catch (err) { toast(err.message, 'error'); }
+}
+
+async function descargarPDFDocumento(did) {
+  const d = await api(`/api/documentos/${did}`);
+  imprimirDocumento(estado.empresa, d);
+}
+
+function imprimirDocumento(empresa, doc) {
+  const c = doc.contenido;
+  const fecha = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' });
+  const romano = (n) => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'][n] || String(n + 1);
+  const marcar = (t) => esc(t).replace(/\[definir[^\]]*\]/gi, (m) => `<span style="background:#FDEFC8;color:#7E5005;font-weight:700">${m}</span>`);
+  let n = 0;
+  document.getElementById('print-area').innerHTML = `
+    <div class="marca-agua">BORRADOR</div>
+    <div class="sop-head">
+      <div class="logo">${empresa.logo ? `<img src="${empresa.logo}">` : `<b style="font-size:22pt;color:#2E3F86">${esc(empresa.nombre.charAt(0))}</b>`}</div>
+      <div class="tit">
+        <div class="emp">${esc(empresa.nombre)}</div>
+        <div class="doc">${esc(TIPOS_DOC[doc.tipo]?.nombre || '')} · Borrador</div>
+        <div class="nom">${esc(c.titulo)}</div>
+      </div>
+      <div class="meta"><b>Código:</b> ${codigoDoc(doc.id)}<br><b>Versión:</b> ${doc.version || 1}<br><b>Fecha:</b> ${fecha}<br><b>Estado:</b> borrador</div>
+    </div>
+    <div class="aviso-borrador">BORRADOR PARA REVISIÓN CON ABOGADO O CONTADOR. No es un documento legal final${doc.tipo === 'reglamento' ? ' ni ha sido depositado ante el Centro Federal de Conciliación y Registro Laboral' : ''}.</div>
+    ${c.introduccion ? `<p style="margin-top:12px">${marcar(c.introduccion)}</p>` : ''}
+    ${(c.capitulos || []).map((cap, i) => `
+      <div class="sop-sec" style="page-break-inside:auto"><h3>Capítulo ${romano(i)}. ${esc(cap.titulo)}</h3>
+        ${(cap.articulos || []).map((a) => `<p class="doc-art"><b>Artículo ${++n}.${a.titulo ? ' ' + esc(a.titulo) + '.' : ''}</b> ${marcar(a.texto)}</p>`).join('')}
+      </div>`).join('')}
+    ${(c.puntos_revisar || []).length ? `<div class="sop-sec sop-pend"><b>Puntos a revisar con abogado o contador:</b>
+      <ul style="padding-left:18px;list-style:disc">${c.puntos_revisar.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    <div class="sop-firmas"><div>Elaboró</div><div>Revisó (abogado o contador)</div><div>Aprobó</div></div>
+    <div class="sop-pie">${esc(empresa.nombre)} · ${codigoDoc(doc.id)} v${doc.version || 1} · Borrador generado con ProPyME — Super Intelligence. No sustituye la asesoría legal.</div>`;
+  const anterior = document.title;
+  document.title = `${codigoDoc(doc.id)} ${c.titulo} (borrador)`;
+  setTimeout(() => { window.print(); document.title = anterior; }, 200);
+}
+
+
 router();

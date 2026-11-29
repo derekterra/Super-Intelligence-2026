@@ -30,8 +30,15 @@ for e in con.execute("SELECT * FROM empresas ORDER BY id"):
         proceso = {k: p[k] for k in p.keys() if k not in ("id", "empresa_id")}
         proceso["datos"] = json.loads(proceso["datos"])
         empresa["procesos"].append(proceso)
+    empresa["documentos"] = []
+    for d in con.execute("SELECT * FROM documentos WHERE empresa_id = ? ORDER BY id", (e["id"],)):
+        doc = {k: d[k] for k in d.keys() if k not in ("id", "empresa_id")}
+        doc["respuestas"] = json.loads(doc["respuestas"] or "{}")
+        doc["contenido"] = json.loads(doc["contenido"])
+        empresa["documentos"].append(doc)
     empresas.append(empresa)
 
 DESTINO.write_text(json.dumps({"empresas": empresas}, ensure_ascii=False), encoding="utf-8")
 total = sum(len(e["procesos"]) for e in empresas)
-print(f"Listo: {len(empresas)} empresa(s) y {total} procedimiento(s) en {DESTINO.name} ({DESTINO.stat().st_size // 1024} KB)")
+docs = sum(len(e["documentos"]) for e in empresas)
+print(f"Listo: {len(empresas)} empresa(s), {total} procedimiento(s) y {docs} documento(s) en {DESTINO.name} ({DESTINO.stat().st_size // 1024} KB)")

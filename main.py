@@ -32,6 +32,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from prompts import generar_sop  # noqa: E402
+from documentos import TIPOS, generar_documento  # noqa: E402
 
 BASE = Path(__file__).parent
 DB_PATH = Path(os.getenv("DB_PATH", BASE / "pyme.db"))
@@ -74,6 +75,17 @@ def init_db():
                 creado TEXT,
                 actualizado TEXT
             );
+            CREATE TABLE IF NOT EXISTS documentos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                empresa_id INTEGER NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
+                tipo TEXT NOT NULL,
+                titulo TEXT NOT NULL,
+                respuestas TEXT DEFAULT '{}',
+                contenido TEXT NOT NULL,
+                version INTEGER DEFAULT 1,
+                creado TEXT,
+                actualizado TEXT
+            );
             """
         )
 
@@ -98,6 +110,13 @@ def cargar_semilla():
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (cur.lastrowid, p["nombre"], p.get("descripcion_original", ""), json.dumps(p["datos"], ensure_ascii=False),
                      p.get("version", 1), p.get("creado", ""), p.get("actualizado", "")),
+                )
+            for d in e.get("documentos", []):
+                con.execute(
+                    """INSERT INTO documentos (empresa_id, tipo, titulo, respuestas, contenido, version, creado, actualizado)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (cur.lastrowid, d["tipo"], d["titulo"], json.dumps(d.get("respuestas", {}), ensure_ascii=False),
+                     json.dumps(d["contenido"], ensure_ascii=False), d.get("version", 1), d.get("creado", ""), d.get("actualizado", "")),
                 )
     print(f"Semilla cargada: {len(datos.get('empresas', []))} empresa(s)")
 
@@ -168,7 +187,8 @@ CAMPOS = ["nombre", "logo", "giro", "descripcion", "ubicacion", "empleados", "pu
 def listar_empresas():
     with db() as con:
         filas = con.execute(
-            """SELECT e.*, (SELECT COUNT(*) FROM procesos p WHERE p.empresa_id = e.id) AS total_procesos
+            """SELECT e.*, (SELECT COUNT(*) FROM procesos p WHERE p.empresa_id = e.id) AS total_procesos,
+                      (SELECT COUNT(*) FROM documentos d WHERE d.empresa_id = e.id) AS total_documentos
                FROM empresas e ORDER BY e.id DESC"""
         ).fetchall()
     return [dict(f) for f in filas]
@@ -277,6 +297,90 @@ def actualizar_proceso(pid: int, p: ProcesoIn):
 def eliminar_proceso(pid: int):
     with db() as con:
         con.execute("DELETE FROM procesos WHERE id = ?", (pid,))
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- módulo 2: reglamento y estándares
+class GenerarDocIn(BaseModel):
+    tipo: str
+    respuestas: dict = {}
+    preguntas: dict = {}
+
+
+class DocumentoIn(BaseModel):
+    tipo: str
+    titulo: str
+    respuestas: dict = {}
+    contenido: dict
+
+
+def fila_documento(r):
+    d = dict(r)
+    d["respuestas"] = json.loads(d["respuestas"] or "{}")
+    d["contenido"] = json.loads(d["contenido"])
+    return d
+
+
+@app.get("/api/empresas/{eid}/documentos")
+def listar_documentos(eid: int):
+    with db() as con:
+        filas = con.execute("SELECT * FROM documentos WHERE empresa_id = ? ORDER BY actualizado DESC, id DESC", (eid,)).fetchall()
+    return [fila_documento(f) for f in filas]
+
+
+@app.post("/api/empresas/{eid}/documentos/generar")
+def generar_doc(eid: int, g: GenerarDocIn, request: Request):
+    """Genera el borrador. NO lo guarda: el usuario lo revisa primero."""
+    empresa = obtener_empresa(eid)
+    if g.tipo not in TIPOS:
+        raise HTTPException(400, "Tipo de documento no válido.")
+    if len(json.dumps(g.respuestas, ensure_ascii=False)) > 8000:
+        raise HTTPException(400, "Las respuestas son muy largas. Resúmelas un poco.")
+    revisar_limite(request)
+    try:
+        contenido, demo = generar_documento(g.tipo, g.respuestas, g.preguntas, empresa)
+    except Exception as ex:
+        raise HTTPException(502, f"No se pudo generar el borrador: {ex}")
+    return {"contenido": contenido, "demo": demo}
+
+
+@app.post("/api/empresas/{eid}/documentos")
+def guardar_documento(eid: int, d: DocumentoIn):
+    obtener_empresa(eid)
+    t = ahora()
+    with db() as con:
+        cur = con.execute(
+            """INSERT INTO documentos (empresa_id, tipo, titulo, respuestas, contenido, version, creado, actualizado)
+               VALUES (?, ?, ?, ?, ?, 1, ?, ?)""",
+            (eid, d.tipo, d.titulo or "Borrador", json.dumps(d.respuestas, ensure_ascii=False), json.dumps(d.contenido, ensure_ascii=False), t, t),
+        )
+    return {"id": cur.lastrowid}
+
+
+@app.get("/api/documentos/{did}")
+def obtener_documento(did: int):
+    with db() as con:
+        f = con.execute("SELECT * FROM documentos WHERE id = ?", (did,)).fetchone()
+    if not f:
+        raise HTTPException(404, "Documento no encontrado")
+    return fila_documento(f)
+
+
+@app.put("/api/documentos/{did}")
+def actualizar_documento(did: int, d: DocumentoIn):
+    obtener_documento(did)
+    with db() as con:
+        con.execute(
+            """UPDATE documentos SET titulo = ?, respuestas = ?, contenido = ?, version = version + 1, actualizado = ? WHERE id = ?""",
+            (d.titulo or "Borrador", json.dumps(d.respuestas, ensure_ascii=False), json.dumps(d.contenido, ensure_ascii=False), ahora(), did),
+        )
+    return {"ok": True}
+
+
+@app.delete("/api/documentos/{did}")
+def eliminar_documento(did: int):
+    with db() as con:
+        con.execute("DELETE FROM documentos WHERE id = ?", (did,))
     return {"ok": True}
 
 

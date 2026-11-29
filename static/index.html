@@ -156,6 +156,12 @@
     .onda { position: absolute; inset: 10px; border-radius: 999px; border: 3px solid var(--anil); opacity: 0; animation: onda .7s .32s ease-out; }
     @keyframes onda { from { opacity: .45; transform: scale(.85); } to { opacity: 0; transform: scale(1.55); } }
 
+    /* ---------- asistente de preguntas ---------- */
+    .pregunta-in { animation: pregunta-in .45s var(--curva); }
+    .pregunta-atras { animation: pregunta-atras .45s var(--curva); }
+    @keyframes pregunta-in { from { opacity: 0; transform: translateX(36px); } }
+    @keyframes pregunta-atras { from { opacity: 0; transform: translateX(-36px); } }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
@@ -228,6 +234,11 @@
     .sop-pend { border: 1.5px solid #F2A516; background: #FFF8E6; padding: 6px 10px; font-size: 9pt; }
     .sop-firmas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 46px; text-align: center; font-size: 9pt; page-break-inside: avoid; }
     .sop-firmas div { border-top: 1px solid #141C3A; padding-top: 4px; }
+    .aviso-borrador { margin-top: 10px; border: 2px solid #F2A516; background: #FFF8E6; color: #5C3A06; font-weight: 700; font-size: 9.5pt; padding: 7px 10px; text-align: center; }
+    .doc-art { margin: 0 0 6px; text-align: justify; line-height: 1.45; }
+    .marca-agua { display: none; }
+    @media print { .marca-agua { display: block; position: fixed; top: 42%; left: 0; right: 0; text-align: center; transform: rotate(-30deg);
+      font-family: "Bricolage Grotesque", Arial, sans-serif; font-size: 110pt; font-weight: 800; color: rgba(46, 63, 134, .07); letter-spacing: .08em; z-index: 0; pointer-events: none; } }
     .sop-pie { margin-top: 18px; font-size: 7.5pt; color: #777; text-align: center; }
   </style>
 </head>
