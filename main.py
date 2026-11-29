@@ -13,6 +13,7 @@ Variables de entorno (opcionales salvo la llave):
   LIMITE_GLOBAL_HORA    generaciones totales por hora (por defecto 120)
   ZONA_HORARIA          por defecto America/Mexico_City
 """
+import hashlib
 import json
 import os
 import sqlite3
@@ -27,7 +28,7 @@ from dotenv import load_dotenv
 load_dotenv()  # carga .env ANTES de importar prompts (que lee la API key)
 
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
-from fastapi.responses import FileResponse  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
@@ -393,6 +394,19 @@ def salud():
     return {"ok": True}
 
 
+@app.middleware("http")
+async def sin_cache(request, call_next):
+    """Que el navegador y la CDN siempre pidan la versión más reciente."""
+    resp = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.get("/")
 def inicio():
-    return FileResponse(BASE / "static" / "index.html")
+    # app.js?v=<huella>: cada versión nueva del archivo tiene otra URL, así nunca se usa una copia vieja
+    html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+    huella = hashlib.md5((BASE / "static" / "app.js").read_bytes()).hexdigest()[:10]
+    html = html.replace('/static/app.js"', f'/static/app.js?v={huella}"')
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
