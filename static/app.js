@@ -1,4 +1,4 @@
-// ProPyME — frontend (JavaScript simple, sin compilación)
+// ProPyME — frontend (JavaScript simple, sin compilación) 
 // Rutas:  #/                 -> mis empresas
 //         #/e/ID             -> procedimientos de una empresa
 //         #/e/ID/nuevo       -> nuevo procedimiento
